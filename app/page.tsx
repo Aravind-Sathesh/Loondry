@@ -6,60 +6,101 @@ import Login from './components/Login';
 import SubmitOrder from './components/SubmitOrder';
 import OrderHistory from './components/OrderHistory';
 
+interface AuthData {
+  accessToken: string;
+  refreshToken?: string;
+  userProfile: {
+    user_id: string;
+    user_alias: string;
+    desig_id: string;
+    desig_name: string;
+    s_email_id: string;
+  };
+}
+
 export default function Home() {
-  const [auth, setAuth] = useState();
+  const [auth, setAuth] = useState<AuthData | null>(null);
   const [activeScreen, setActiveScreen] = useState<'submit' | 'history'>(
     'submit',
   );
-  const [isLoading, setIsLoading] = useState(true);
+  const [isCheckingSession, setIsCheckingSession] = useState(true); // Loading state
 
   useEffect(() => {
-    const storedAuth = localStorage.getItem('laundry_auth');
-    const storedExpiry = localStorage.getItem('laundry_auth_expiry');
+    // Attempt to auto-login on mount
+    const checkSession = async () => {
+      const storedRefreshToken = localStorage.getItem('laundry_refresh_token');
 
-    if (storedAuth && storedExpiry) {
-      const expiryTime = parseInt(storedExpiry);
-      if (Date.now() < expiryTime) {
-        setAuth(JSON.parse(storedAuth));
-      } else {
-        localStorage.removeItem('laundry_auth');
-        localStorage.removeItem('laundry_auth_expiry');
+      if (!storedRefreshToken) {
+        setIsCheckingSession(false);
+        return;
       }
-    }
-    setIsLoading(false);
+
+      try {
+        // Try to refresh the token silently
+        const res = await fetch('/api/refresh-token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken: storedRefreshToken }),
+        });
+
+        const data = await res.json();
+
+        if (res.ok) {
+          // Session restored! Update storage with fresh tokens
+          localStorage.setItem('laundry_access_token', data.accessToken);
+          if (data.refreshToken) {
+            localStorage.setItem('laundry_refresh_token', data.refreshToken);
+          }
+          setAuth(data);
+        } else {
+          // Token expired or invalid, clear storage
+          localStorage.removeItem('laundry_access_token');
+          localStorage.removeItem('laundry_refresh_token');
+        }
+      } catch (error) {
+        console.error('Auto-login failed', error);
+      } finally {
+        setIsCheckingSession(false);
+      }
+    };
+
+    checkSession();
   }, []);
 
-  const handleLoginSuccess = (authData) => {
+  const handleLoginSuccess = (authData: AuthData) => {
     setAuth(authData);
-    const expiryTime = Date.now() + 150 * 24 * 60 * 60 * 1000;
-    localStorage.setItem('laundry_auth', JSON.stringify(authData));
-    localStorage.setItem('laundry_auth_expiry', expiryTime.toString());
   };
 
-  const handleLogout = () => {
-    setAuth(null);
-    localStorage.removeItem('laundry_auth');
-    localStorage.removeItem('laundry_auth_expiry');
-  };
-
-  if (isLoading) {
+  // Show a black loading screen while checking (prevents flickering the login screen)
+  if (isCheckingSession) {
     return (
-      <div className='h-screen flex items-center justify-center'>
-        <p className='text-zinc-500 dark:text-zinc-400'>Loading...</p>
+      <div className='min-h-screen bg-black flex items-center justify-center text-white'>
+        Loading...
       </div>
     );
   }
 
+  const handleLogout = () => {
+    setAuth(null);
+    localStorage.removeItem('laundry_access_token');
+    localStorage.removeItem('laundry_refresh_token');
+  };
+
   if (!auth) {
-    return <Login onLoginSuccess={handleLoginSuccess} />;
+    return (
+      <div className='max-w-md mx-auto'>
+        <Login onLoginSuccess={handleLoginSuccess} />
+      </div>
+    );
   }
 
   return (
-    <>
-      {activeScreen === 'submit' && <SubmitOrder auth={auth} />}
+    <div>
+      {activeScreen === 'submit' && (
+        <SubmitOrder auth={auth} onLogout={handleLogout} />
+      )}
       {activeScreen === 'history' && <OrderHistory auth={auth} />}
-
       <BottomNav activeScreen={activeScreen} onScreenChange={setActiveScreen} />
-    </>
+    </div>
   );
 }

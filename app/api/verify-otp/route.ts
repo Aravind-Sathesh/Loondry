@@ -13,11 +13,15 @@ async function getFullUserProfile(refreshToken: string) {
         refresh_token: refreshToken,
         team_id: 'BPA9NWV7LD6FRYN',
         time_zone: 'Asia/Calcutta',
-        user_agent: 'Laundry-Next-App/1.0',
+        user_agent: 'navigator.userAgent/1.0',
       }),
     });
 
-    const tokenData = await tokenResponse.json();
+    const tokenData = (await tokenResponse.json()) as {
+      access_token: string;
+      refresh_token: string;
+      message?: string;
+    };
     if (!tokenResponse.ok)
       throw new Error(tokenData.message || 'Failed to get access token');
 
@@ -27,6 +31,7 @@ async function getFullUserProfile(refreshToken: string) {
 
     return {
       accessToken: tokenData.access_token,
+      refreshToken: tokenData.refresh_token || refreshToken,
       userProfile: {
         user_id: userDetails.uid,
         user_alias: userDetails.udn,
@@ -60,7 +65,10 @@ export async function POST(req: Request) {
       body: JSON.stringify({ request_id: requestId, otp_code: otp }),
     });
 
-    const verifyData = await verifyResponse.json();
+    const verifyData = (await verifyResponse.json()) as {
+      refresh_token: string;
+      message?: string;
+    };
     if (!verifyResponse.ok) {
       return NextResponse.json(verifyData, { status: verifyResponse.status });
     }
@@ -68,10 +76,12 @@ export async function POST(req: Request) {
     const fullProfile = await getFullUserProfile(verifyData.refresh_token);
 
     return NextResponse.json(fullProfile, { status: 200 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Verify OTP Error:', error);
+    const errorMessage =
+      error instanceof Error ? error.message : 'Unknown error occurred';
     return NextResponse.json(
-      { message: 'Internal Server Error', error: error.message },
+      { message: 'Internal Server Error', error: errorMessage },
       { status: 500 },
     );
   }

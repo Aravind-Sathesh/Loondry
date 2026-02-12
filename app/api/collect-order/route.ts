@@ -65,7 +65,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json(data, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Collect Order Error:', error);
     return NextResponse.json(
       { message: 'Internal Server Error', error: error.message },

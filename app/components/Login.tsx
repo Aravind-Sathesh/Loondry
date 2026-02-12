@@ -46,6 +46,10 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     const data = await res.json();
     setIsLoading(false);
     if (res.ok) {
+      localStorage.setItem('laundry_access_token', data.accessToken);
+      if (data.refreshToken) {
+        localStorage.setItem('laundry_refresh_token', data.refreshToken);
+      }
       onLoginSuccess(data);
     } else {
       setMessage(`Error: ${data.message || 'Invalid OTP'}`);

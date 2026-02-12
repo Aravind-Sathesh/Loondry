@@ -1,5 +1,6 @@
 'use client';
 
+import { LogOut } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
 const allLaundryItems = [
@@ -49,11 +50,18 @@ const allLaundryItems = [
 interface SubmitOrderProps {
   auth: {
     accessToken: string;
-    userProfile;
+    userProfile: {
+      user_id: string;
+      user_alias: string;
+      desig_id: string;
+      desig_name: string;
+      s_email_id: string;
+    };
   };
+  onLogout: () => void;
 }
 
-export default function SubmitOrder({ auth }: SubmitOrderProps) {
+export default function SubmitOrder({ auth, onLogout }: SubmitOrderProps) {
   const [laundryItems, setLaundryItems] = useState(allLaundryItems);
   const [weekNumber, setWeekNumber] = useState('');
   const [orderDate, setOrderDate] = useState('');
@@ -235,9 +243,18 @@ export default function SubmitOrder({ auth }: SubmitOrderProps) {
 
   return (
     <div className='h-screen overflow-auto overflow-x-hidden pb-24 px-6 pt-8'>
-      <h1 className='text-3xl font-bold mb-8 text-zinc-900 dark:text-white'>
-        New Order
-      </h1>
+      <div className='flex items-center justify-between mb-8'>
+        <h1 className='text-3xl font-bold text-zinc-900 dark:text-white'>
+          New Order
+        </h1>
+        <button
+          onClick={onLogout}
+          className='p-2 -mr-2 text-zinc-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors'
+          aria-label='Logout'
+        >
+          <LogOut size={24} />
+        </button>
+      </div>
       <form onSubmit={handleSubmit} className='space-y-6'>
         <div className='space-y-4'>
           <div className='space-y-2 pr-8'>
