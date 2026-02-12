@@ -239,7 +239,7 @@ export default function SubmitOrder({ auth }: SubmitOrderProps) {
         New Order
       </h1>
       <form onSubmit={handleSubmit} className='space-y-6'>
-        <div className='grid grid-cols-2 gap-4'>
+        <div className='space-y-4'>
           <div className='space-y-2'>
             <label
               htmlFor='orderDate'
@@ -294,20 +294,7 @@ export default function SubmitOrder({ auth }: SubmitOrderProps) {
           />
         </div>
 
-        <div className='sticky top-0 z-10 flex items-center justify-between py-4 px-4 bg-zinc-100/95 dark:bg-zinc-900/95 backdrop-blur-sm rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-sm'>
-          <div className='text-sm font-medium text-zinc-700 dark:text-zinc-300'>
-            {summary.types} types | {summary.units} units
-          </div>
-          <button
-            type='button'
-            onClick={handleClear}
-            className='px-4 py-2 text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors'
-          >
-            Clear All
-          </button>
-        </div>
-
-        <div className='space-y-3'>
+        <div className='space-y-3 pb-24'>
           {filteredItems.map((item) => (
             <div
               key={item.code}
@@ -338,14 +325,14 @@ export default function SubmitOrder({ auth }: SubmitOrderProps) {
         <button
           type='submit'
           disabled={isLoading}
-          className='w-full px-5 py-4 bg-sky-400 hover:bg-sky-500 active:scale-[0.98] disabled:bg-zinc-200 dark:disabled:bg-zinc-800 disabled:text-zinc-400 dark:disabled:text-zinc-600 disabled:cursor-not-allowed disabled:active:scale-100 rounded-2xl font-semibold text-white shadow-sm hover:shadow transition-all'
+          className='w-full px-5 py-4 mb-24 bg-sky-400 hover:bg-sky-500 active:scale-[0.98] disabled:bg-zinc-200 dark:disabled:bg-zinc-800 disabled:text-zinc-400 dark:disabled:text-zinc-600 disabled:cursor-not-allowed disabled:active:scale-100 rounded-2xl font-semibold text-white shadow-sm hover:shadow transition-all'
         >
           {isLoading ? 'Submitting...' : 'Submit Order'}
         </button>
 
         {responseMessage.text && (
           <p
-            className={`text-center text-sm ${
+            className={`text-center text-sm mb-24 ${
               responseMessage.type === 'success'
                 ? 'text-green-600 dark:text-green-400'
                 : 'text-red-600 dark:text-red-400'
@@ -355,6 +342,21 @@ export default function SubmitOrder({ auth }: SubmitOrderProps) {
           </p>
         )}
       </form>
+
+      <div className='fixed bottom-24 left-0 right-0 z-20 mx-6'>
+        <div className='flex items-center justify-between py-4 px-4 bg-zinc-100/95 dark:bg-zinc-900/95 backdrop-blur-xl rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-lg'>
+          <div className='text-sm font-medium text-zinc-700 dark:text-zinc-300'>
+            {summary.types} types | {summary.units} units
+          </div>
+          <button
+            type='button'
+            onClick={handleClear}
+            className='px-4 py-2 text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors'
+          >
+            Clear All
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

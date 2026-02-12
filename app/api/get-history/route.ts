@@ -22,7 +22,7 @@ export async function POST(req: Request) {
       body: JSON.stringify({
         filter: '_mo_sub={{_MO_USER_DESIGNATION}}',
         page_number: 1,
-        page_size: 5,
+        page_size: 100,
         sort: '_mo_updated_at',
       }),
     });
