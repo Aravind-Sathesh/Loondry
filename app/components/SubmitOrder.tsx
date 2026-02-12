@@ -49,7 +49,7 @@ const allLaundryItems = [
 interface SubmitOrderProps {
   auth: {
     accessToken: string;
-    userProfile: any;
+    userProfile;
   };
 }
 
@@ -222,7 +222,7 @@ export default function SubmitOrder({ auth }: SubmitOrderProps) {
       }
     } catch (error) {
       setResponseMessage({
-        text: 'A client-side error occurred.',
+        text: 'A client-side error occurred.' + error.message,
         type: 'error',
       });
     }
@@ -234,13 +234,13 @@ export default function SubmitOrder({ auth }: SubmitOrderProps) {
   );
 
   return (
-    <div className='h-screen overflow-auto pb-24 px-6 pt-8'>
+    <div className='h-screen overflow-auto overflow-x-hidden pb-24 px-6 pt-8'>
       <h1 className='text-3xl font-bold mb-8 text-zinc-900 dark:text-white'>
         New Order
       </h1>
       <form onSubmit={handleSubmit} className='space-y-6'>
         <div className='space-y-4'>
-          <div className='space-y-2'>
+          <div className='space-y-2 pr-8'>
             <label
               htmlFor='orderDate'
               className='block text-sm font-medium text-zinc-600 dark:text-zinc-400'
