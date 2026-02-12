@@ -7,7 +7,7 @@ import SubmitOrder from './components/SubmitOrder';
 import OrderHistory from './components/OrderHistory';
 
 export default function Home() {
-  const [auth, setAuth] = useState<any>({ user: 'temp' });
+  const [auth, setAuth] = useState();
   const [activeScreen, setActiveScreen] = useState<'submit' | 'history'>(
     'submit',
   );
@@ -29,7 +29,7 @@ export default function Home() {
     setIsLoading(false);
   }, []);
 
-  const handleLoginSuccess = (authData: any) => {
+  const handleLoginSuccess = (authData) => {
     setAuth(authData);
     const expiryTime = Date.now() + 150 * 24 * 60 * 60 * 1000;
     localStorage.setItem('laundry_auth', JSON.stringify(authData));
