@@ -1,0 +1,360 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+
+const allLaundryItems = [
+  { code: 'LI006', name: 'T-Shirt', price: 1, uom: 'pcs' },
+  { code: 'LI005', name: 'Shirt', price: 1, uom: 'pcs' },
+  { code: 'LI008', name: 'Jeans', price: 1, uom: 'pcs' },
+  { code: 'LI024', name: 'Shorts', price: 1, uom: 'pcs' },
+  { code: 'LI025', name: 'Track Pant', price: 1, uom: 'pcs' },
+  { code: 'LI007', name: 'Trouser', price: 1, uom: 'pcs' },
+  { code: 'LI028', name: 'Socks Pair', price: 1, uom: 'pcs' },
+  { code: 'LI040', name: 'Undergarment', price: 1, uom: 'pcs' },
+  { code: 'LI029', name: 'Handkerchief', price: 1, uom: 'pcs' },
+  { code: 'LI037', name: 'Towel', price: 1, uom: 'pcs' },
+  { code: 'LI010', name: 'Sweater / Cardigan/Jerkin', price: 1, uom: 'pcs' },
+  { code: 'LI009', name: 'Denim Jacket', price: 1, uom: 'pcs' },
+  { code: 'LI001', name: 'Blazer / Sport Jacket', price: 1, uom: 'pcs' },
+  { code: 'LI035', name: 'Bedsheet', price: 1, uom: 'pcs' },
+  { code: 'LI038', name: 'Pillow Cover', price: 1, uom: 'pcs' },
+  { code: 'LI039', name: 'Blanket/Quilt', price: 1, uom: 'pcs' },
+  { code: 'LI036', name: 'Curtain', price: 1, uom: 'pcs' },
+  { code: 'LI002', name: 'Waist Coat', price: 1, uom: 'pcs' },
+  { code: 'LI003', name: 'Sherwani', price: 1, uom: 'pcs' },
+  { code: 'LI004', name: 'Safari Suit', price: 1, uom: 'pcs' },
+  { code: 'LI011', name: 'Kurta', price: 1, uom: 'pcs' },
+  { code: 'LI012', name: 'Ladies Evening Dress', price: 1, uom: 'pcs' },
+  { code: 'LI013', name: 'Ghagra Top & Skirt', price: 1, uom: 'pcs' },
+  { code: 'LI014', name: 'Lehenga', price: 1, uom: 'pcs' },
+  { code: 'LI015', name: 'Ladies Trouser', price: 1, uom: 'pcs' },
+  { code: 'LI016', name: 'Ladies Dress', price: 1, uom: 'pcs' },
+  { code: 'LI017', name: 'Skirt / Frock', price: 1, uom: 'pcs' },
+  { code: 'LI018', name: 'Night Gown', price: 1, uom: 'pcs' },
+  { code: 'LI019', name: 'Shawl', price: 1, uom: 'pcs' },
+  { code: 'LI020', name: 'Scarf', price: 1, uom: 'pcs' },
+  { code: 'LI021', name: 'Stockings', price: 1, uom: 'pcs' },
+  { code: 'LI022', name: 'Slips', price: 1, uom: 'pcs' },
+  { code: 'LI023', name: 'Dupatta', price: 1, uom: 'pcs' },
+  { code: 'LI026', name: 'Track Suit', price: 1, uom: 'pcs' },
+  { code: 'LI027', name: 'Tie', price: 1, uom: 'pcs' },
+  { code: 'LI030', name: 'Saree', price: 1, uom: 'pcs' },
+  { code: 'LI031', name: 'Blouse', price: 1, uom: 'pcs' },
+  { code: 'LI032', name: 'Salwar', price: 1, uom: 'pcs' },
+  { code: 'LI033', name: 'Kameez', price: 1, uom: 'pcs' },
+  { code: 'LI034', name: 'Ladies Top', price: 1, uom: 'pcs' },
+  { code: 'LI042', name: 'Others', price: 1, uom: 'pcs' },
+].map((item) => ({ ...item, quantity: '' }));
+
+interface SubmitOrderProps {
+  auth: {
+    accessToken: string;
+    userProfile: any;
+  };
+}
+
+export default function SubmitOrder({ auth }: SubmitOrderProps) {
+  const [laundryItems, setLaundryItems] = useState(allLaundryItems);
+  const [weekNumber, setWeekNumber] = useState('');
+  const [orderDate, setOrderDate] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [summary, setSummary] = useState({ types: 0, units: 0 });
+  const [isLoading, setIsLoading] = useState(false);
+  const [responseMessage, setResponseMessage] = useState({
+    text: '',
+    type: '',
+  });
+
+  useEffect(() => {
+    const today = new Date();
+    setOrderDate(today.toISOString().split('T')[0]);
+    setWeekNumber(String(getWeekNumber(today)));
+  }, []);
+
+  useEffect(() => {
+    let types = 0,
+      units = 0;
+    laundryItems.forEach((item) => {
+      const qty = parseInt(item.quantity) || 0;
+      if (qty > 0) {
+        types++;
+        units += qty;
+      }
+    });
+    setSummary({ types, units });
+  }, [laundryItems]);
+
+  const getWeekNumber = (d: Date) => {
+    d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  };
+
+  const handleQuantityChange = (code: string, quantity: string) => {
+    const newItems = laundryItems.map((item) =>
+      item.code === code ? { ...item, quantity } : item,
+    );
+    setLaundryItems(newItems);
+  };
+
+  const handleClear = () => {
+    setLaundryItems(allLaundryItems);
+    setSearchTerm('');
+  };
+
+  const buildPayload = () => {
+    const values = [];
+    let total_line_items = 0,
+      total_units = 0,
+      total_amount = 0;
+
+    laundryItems.forEach((input) => {
+      const quantity = parseInt(input.quantity);
+      if (quantity > 0) {
+        const price = input.price;
+        values.push({
+          instance_id: Math.random().toString(36).substring(2, 12),
+          product_code: input.code,
+          product_name: input.name,
+          price_per_unit: price,
+          unit_of_measure: input.uom,
+          product_quantity: quantity,
+          currency: '#',
+          status: 'ACTIVE',
+          total_dis_amt: 0,
+          amt_pre_tx: quantity * price,
+          tx_amt: 0,
+          amt_post_tx: quantity * price,
+          total_price: quantity * price,
+        });
+        total_line_items++;
+        total_units += quantity;
+        total_amount += quantity * price;
+      }
+    });
+
+    const selectedDate = new Date(orderDate);
+    const timestamp = selectedDate.getTime();
+
+    return {
+      meta: {
+        template_id: '648f3c962722d33dc35c8e37',
+        view_name: '',
+        team_id: 'BPA9NWV7LD6FRYN',
+        user_profile: {
+          user_id: auth.userProfile.user_id,
+          user_alias: auth.userProfile.user_alias,
+          desig_id: auth.userProfile.desig_id,
+          desig_name: auth.userProfile.desig_name,
+        },
+        time_zone: 'Asia/Calcutta',
+        user_agent: navigator.userAgent,
+        status: 'PENDING',
+      },
+      payload: {
+        wash_no: null,
+        date_given: timestamp,
+        s_name: auth.userProfile.user_alias,
+        enter_washing_load: {
+          label: `${total_line_items} items|${total_units} units # ${total_amount}`,
+          values,
+          summary: {
+            total_line_items,
+            total_units,
+            total_amount,
+            currency: '#',
+            total_discount: 0,
+            total_tax: 0,
+            amount_before_tax: 0,
+          },
+        },
+        wash_type: 'WASH & IRON',
+        s_roll_no: auth.userProfile.desig_name,
+        hostel_name: 'Ram Bhavan',
+        s_email_id: auth.userProfile.s_email_id,
+        _mo_i_understand_that_any_clothes_exceeding_25_pcs_will_be_returned_by_the_laundry:
+          'Yes',
+        status: 'WASH ORDER',
+        _mo_week: weekNumber,
+        _mo_start_time: timestamp,
+        _mo_recorded_at: timestamp,
+        _mo_end_time: timestamp,
+        _mo_instance_id: Math.random().toString(36).substring(2, 12),
+      },
+    };
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setResponseMessage({ text: 'Submitting order...', type: '' });
+
+    const payload = buildPayload();
+    if (payload.payload.enter_washing_load.values.length === 0) {
+      setResponseMessage({
+        text: 'Please add at least one item.',
+        type: 'error',
+      });
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/submit-order', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${auth.accessToken}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setResponseMessage({
+          text: `Success! Order ID: ${data._mo_instance_id}`,
+          type: 'success',
+        });
+        handleClear();
+      } else {
+        setResponseMessage({ text: `Error: ${data.message}`, type: 'error' });
+      }
+    } catch (error) {
+      setResponseMessage({
+        text: 'A client-side error occurred.',
+        type: 'error',
+      });
+    }
+    setIsLoading(false);
+  };
+
+  const filteredItems = laundryItems.filter((item) =>
+    item.name.toLowerCase().includes(searchTerm.toLowerCase()),
+  );
+
+  return (
+    <div className='h-screen overflow-auto pb-24 px-6 pt-8'>
+      <h1 className='text-3xl font-bold mb-8 text-zinc-900 dark:text-white'>
+        New Order
+      </h1>
+      <form onSubmit={handleSubmit} className='space-y-6'>
+        <div className='grid grid-cols-2 gap-4'>
+          <div className='space-y-2'>
+            <label
+              htmlFor='orderDate'
+              className='block text-sm font-medium text-zinc-600 dark:text-zinc-400'
+            >
+              Order Date
+            </label>
+            <input
+              type='date'
+              id='orderDate'
+              value={orderDate}
+              onChange={(e) => {
+                setOrderDate(e.target.value);
+                setWeekNumber(String(getWeekNumber(new Date(e.target.value))));
+              }}
+              required
+              className='w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all'
+            />
+          </div>
+          <div className='space-y-2'>
+            <label
+              htmlFor='weekNumber'
+              className='block text-sm font-medium text-zinc-600 dark:text-zinc-400'
+            >
+              Week Number
+            </label>
+            <input
+              type='number'
+              id='weekNumber'
+              value={weekNumber}
+              onChange={(e) => setWeekNumber(e.target.value)}
+              required
+              className='w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all'
+            />
+          </div>
+        </div>
+
+        <div className='space-y-2'>
+          <label
+            htmlFor='searchInput'
+            className='block text-sm font-medium text-zinc-600 dark:text-zinc-400'
+          >
+            Search Items
+          </label>
+          <input
+            type='text'
+            id='searchInput'
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder='e.g., T-Shirt, Jeans...'
+            className='w-full px-4 py-3 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all'
+          />
+        </div>
+
+        <div className='sticky top-0 z-10 flex items-center justify-between py-4 px-4 bg-zinc-100/95 dark:bg-zinc-900/95 backdrop-blur-sm rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-sm'>
+          <div className='text-sm font-medium text-zinc-700 dark:text-zinc-300'>
+            {summary.types} types | {summary.units} units
+          </div>
+          <button
+            type='button'
+            onClick={handleClear}
+            className='px-4 py-2 text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors'
+          >
+            Clear All
+          </button>
+        </div>
+
+        <div className='space-y-3'>
+          {filteredItems.map((item) => (
+            <div
+              key={item.code}
+              className='flex items-center gap-3 p-4 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl'
+            >
+              <div className='flex-1'>
+                <div className='text-sm font-medium text-zinc-900 dark:text-white'>
+                  {item.name}
+                </div>
+                <div className='text-xs text-zinc-500 dark:text-zinc-500'>
+                  {item.code}
+                </div>
+              </div>
+              <input
+                type='number'
+                min='0'
+                placeholder='0'
+                value={item.quantity}
+                onChange={(e) =>
+                  handleQuantityChange(item.code, e.target.value)
+                }
+                className='w-20 px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg text-center text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all'
+              />
+            </div>
+          ))}
+        </div>
+
+        <button
+          type='submit'
+          disabled={isLoading}
+          className='w-full px-5 py-4 bg-sky-400 hover:bg-sky-500 active:scale-[0.98] disabled:bg-zinc-200 dark:disabled:bg-zinc-800 disabled:text-zinc-400 dark:disabled:text-zinc-600 disabled:cursor-not-allowed disabled:active:scale-100 rounded-2xl font-semibold text-white shadow-sm hover:shadow transition-all'
+        >
+          {isLoading ? 'Submitting...' : 'Submit Order'}
+        </button>
+
+        {responseMessage.text && (
+          <p
+            className={`text-center text-sm ${
+              responseMessage.type === 'success'
+                ? 'text-green-600 dark:text-green-400'
+                : 'text-red-600 dark:text-red-400'
+            }`}
+          >
+            {responseMessage.text}
+          </p>
+        )}
+      </form>
+    </div>
+  );
+}
