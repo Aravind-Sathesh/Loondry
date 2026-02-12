@@ -294,7 +294,7 @@ export default function SubmitOrder({ auth }: SubmitOrderProps) {
           />
         </div>
 
-        <div className='space-y-3 pb-24'>
+        <div className='space-y-3'>
           {filteredItems.map((item) => (
             <div
               key={item.code}

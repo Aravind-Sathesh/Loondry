@@ -7,7 +7,7 @@ import SubmitOrder from './components/SubmitOrder';
 import OrderHistory from './components/OrderHistory';
 
 export default function Home() {
-  const [auth, setAuth] = useState<any>(null);
+  const [auth, setAuth] = useState<any>({ user: 'temp' });
   const [activeScreen, setActiveScreen] = useState<'submit' | 'history'>(
     'submit',
   );
