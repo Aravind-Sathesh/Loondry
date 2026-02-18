@@ -36,7 +36,7 @@ export default function RootLayout({
           href='/splash-screen.png'
         />
       </head>
-      <body className='bg-black text-white selection:bg-blue-500/30'>
+      <body className='bg-black text-white selection:bg-blue-500/30 pt-6'>
         <main>{children}</main>
       </body>
     </html>
