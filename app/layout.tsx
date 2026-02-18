@@ -2,8 +2,23 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Laundry Submitter',
+  title: 'Loondry',
   description: 'Submit and track laundry orders',
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Loondry',
+  },
+};
+
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: 'cover',
+  themeColor: '#000000',
 };
 
 export default function RootLayout({
@@ -14,21 +29,14 @@ export default function RootLayout({
   return (
     <html lang='en'>
       <head>
-        <meta
-          name='viewport'
-          content='width=device-width, initial-scale=1, viewport-fit=cover'
-        />
-        <link rel='manifest' href='/manifest.json' />
-        <meta name='apple-mobile-web-app-capable' content='yes' />
-        <meta
-          name='apple-mobile-web-app-status-bar-style'
-          content='black-translucent'
-        />
-        <meta name='apple-mobile-web-app-title' content='Laundry' />
         <link rel='apple-touch-icon' href='/icon-192x192.png' />
-        <meta name='theme-color' content='#111111' />
+        <link
+          rel='apple-touch-startup-image'
+          media='screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)'
+          href='/splash-screen.png'
+        />
       </head>
-      <body>
+      <body className='bg-black text-white selection:bg-blue-500/30'>
         <main>{children}</main>
       </body>
     </html>
