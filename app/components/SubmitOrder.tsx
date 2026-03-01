@@ -293,7 +293,7 @@ export default function SubmitOrder({
   );
 
   return (
-    <div className='pb-24 px-6 pt-8'>
+    <div className='min-h-[100dvh] pb-24 px-6 pt-8'>
       <div className='flex items-center justify-between mb-8'>
         <h1 className='text-3xl font-bold text-zinc-900 dark:text-white'>
           New Order
