@@ -5,6 +5,7 @@ import BottomNav from './components/BottomNav';
 import Login from './components/Login';
 import SubmitOrder from './components/SubmitOrder';
 import OrderHistory from './components/OrderHistory';
+import Profile from './components/Profile';
 
 interface AuthData {
   accessToken: string;
@@ -20,9 +21,9 @@ interface AuthData {
 
 export default function Home() {
   const [auth, setAuth] = useState<AuthData | null>(null);
-  const [activeScreen, setActiveScreen] = useState<'submit' | 'history'>(
-    'submit',
-  );
+  const [activeScreen, setActiveScreen] = useState<
+    'submit' | 'history' | 'profile'
+  >('submit');
   const [isCheckingSession, setIsCheckingSession] = useState(true);
 
   const handleLogout = () => {
@@ -119,10 +120,11 @@ export default function Home() {
 
   return (
     <div>
-      {activeScreen === 'submit' && (
-        <SubmitOrder auth={auth} onLogout={handleLogout} />
-      )}
+      {activeScreen === 'submit' && <SubmitOrder auth={auth} />}
       {activeScreen === 'history' && <OrderHistory auth={auth} />}
+      {activeScreen === 'profile' && (
+        <Profile auth={auth} onLogout={handleLogout} />
+      )}
       <BottomNav activeScreen={activeScreen} onScreenChange={setActiveScreen} />
     </div>
   );

@@ -1,10 +1,10 @@
 'use client';
 
-import { FilePlus2, ListOrdered } from 'lucide-react';
+import { FilePlus2, ListOrdered, User } from 'lucide-react';
 
 interface BottomNavProps {
-  activeScreen: 'submit' | 'history';
-  onScreenChange: (screen: 'submit' | 'history') => void;
+  activeScreen: 'submit' | 'history' | 'profile';
+  onScreenChange: (screen: 'submit' | 'history' | 'profile') => void;
 }
 
 export default function BottomNav({
@@ -14,6 +14,7 @@ export default function BottomNav({
   const navItems = [
     { id: 'submit', icon: FilePlus2, label: 'New Order' },
     { id: 'history', icon: ListOrdered, label: 'History' },
+    { id: 'profile', icon: User, label: 'Profile' },
   ] as const;
 
   return (

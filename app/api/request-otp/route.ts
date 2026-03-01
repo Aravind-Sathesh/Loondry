@@ -22,10 +22,13 @@ export async function POST(req: Request) {
 
     const data = await apiResponse.json();
     return NextResponse.json(data, { status: apiResponse.status });
-  } catch (error: any) {
-    console.error('Request OTP Error:', error);
+  } catch (error: Error | unknown) {
+    console.error('Login error:', error);
     return NextResponse.json(
-      { message: 'Internal Server Error', error: error.message },
+      {
+        message: 'Internal server error',
+        error: error instanceof Error ? error.message : String(error),
+      },
       { status: 500 },
     );
   }

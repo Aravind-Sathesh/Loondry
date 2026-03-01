@@ -1,6 +1,5 @@
 'use client';
 
-import { LogOut } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
 const allLaundryItems = [
@@ -61,7 +60,9 @@ interface SubmitOrderProps {
   onLogout: () => void;
 }
 
-export default function SubmitOrder({ auth, onLogout }: SubmitOrderProps) {
+export default function SubmitOrder({
+  auth,
+}: Omit<SubmitOrderProps, 'onLogout'>) {
   const [laundryItems, setLaundryItems] = useState(allLaundryItems);
   const [weekNumber, setWeekNumber] = useState('');
   const [orderDate, setOrderDate] = useState('');
@@ -224,6 +225,52 @@ export default function SubmitOrder({ auth, onLogout }: SubmitOrderProps) {
           text: `Success! Order ID: ${data._mo_instance_id}`,
           type: 'success',
         });
+
+        // --- FCM Integration ---
+        try {
+          const { getToken } = await import('firebase/messaging');
+          const { messaging } = await import('@/app/lib/firebase-client');
+
+          const msg = await messaging();
+          if (msg) {
+            // Request permission and get token
+            const permission = await Notification.requestPermission();
+            if (permission === 'granted') {
+              const fcmToken = await getToken(msg, {
+                vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
+              });
+
+              if (fcmToken) {
+                // Schedule the QStash poll
+                const scheduleRes = await fetch('/api/schedule-poll', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    instance_id: data._mo_instance_id,
+                    refresh_token: localStorage.getItem(
+                      'laundry_refresh_token',
+                    ),
+                    fcm_token: fcmToken,
+                  }),
+                });
+
+                if (!scheduleRes.ok) {
+                  console.error(
+                    'Failed to schedule poll:',
+                    await scheduleRes.text(),
+                  );
+                }
+              }
+            }
+          }
+        } catch (fcmError) {
+          console.error(
+            'FCM Integration failed (this is non-fatal):',
+            fcmError,
+          );
+        }
+        // --- End FCM Integration ---
+
         handleClear();
       } else {
         setResponseMessage({ text: `Error: ${data.message}`, type: 'error' });
@@ -247,13 +294,6 @@ export default function SubmitOrder({ auth, onLogout }: SubmitOrderProps) {
         <h1 className='text-3xl font-bold text-zinc-900 dark:text-white'>
           New Order
         </h1>
-        <button
-          onClick={onLogout}
-          className='p-2 -mr-2 text-zinc-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors'
-          aria-label='Logout'
-        >
-          <LogOut size={24} />
-        </button>
       </div>
       <form onSubmit={handleSubmit} className='space-y-6'>
         <div className='space-y-4'>
