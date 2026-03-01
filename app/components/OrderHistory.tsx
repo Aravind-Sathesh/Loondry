@@ -106,7 +106,7 @@ export default function OrderHistory({ auth }: OrderHistoryProps) {
 
   if (isLoading) {
     return (
-      <div className='h-screen overflow-auto pb-24 px-6 pt-8'>
+      <div className='pb-24 px-6 pt-8'>
         <div className='h-8 w-48 bg-zinc-200 dark:bg-zinc-800 rounded-lg animate-pulse mb-8'></div>
         <div className='space-y-4'>
           {[1, 2, 3, 4, 5].map((i) => (
@@ -141,14 +141,14 @@ export default function OrderHistory({ auth }: OrderHistoryProps) {
 
   if (error) {
     return (
-      <div className='h-screen flex items-center justify-center'>
+      <div className='min-h-[80vh] flex items-center justify-center'>
         <p className='text-red-600 dark:text-red-400'>{error}</p>
       </div>
     );
   }
 
   return (
-    <div className='h-screen overflow-auto pb-24 px-6 pt-8'>
+    <div className='pb-24 px-6 pt-8'>
       <h1 className='text-3xl font-bold mb-8 text-zinc-900 dark:text-white'>
         Order History
       </h1>

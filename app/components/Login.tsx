@@ -57,7 +57,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   };
 
   return (
-    <div className='h-screen flex items-start justify-center px-6 pt-48'>
+    <div className='min-h-[80vh] flex items-start justify-center px-6 pt-48'>
       <div className='w-full max-w-sm'>
         <h1 className='text-3xl font-bold mb-12 text-zinc-900 dark:text-white'>
           Login

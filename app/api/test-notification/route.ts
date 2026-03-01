@@ -17,7 +17,12 @@ export async function POST(req: NextRequest) {
       token: fcm_token,
       notification: {
         title: 'Test Notification',
-        body: 'If you see this, push notifications are working correctly!',
+        body: 'If you see this, push notifications are working!',
+      },
+      webpush: {
+        notification: {
+          icon: '/icon-192x192.png',
+        },
       },
     });
 

@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
       : `${protocol}://${host}`;
 
     const qstash = getQstash();
-    // Publish the initial message to QStash, requesting a 24-hour delay before the first hit
+    // Publish the initial message to QStash, requesting a 36-hour delay before the first hit
     const response = await qstash.publishJSON({
       url: `${domain}/api/poll-order`,
       body: {
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
         fcm_token,
         poll_count: 0,
       },
-      delay: '24h',
+      delay: '36h',
       retries: 3,
     });
 

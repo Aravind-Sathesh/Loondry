@@ -77,7 +77,7 @@ export default function Home() {
 
   if (isCheckingSession) {
     return (
-      <div className='min-h-screen bg-black px-6 pt-8 pb-24 overflow-hidden'>
+      <div className='min-h-[80vh] bg-black px-6 pt-8 pb-24'>
         <div className='flex justify-between items-center mb-8'>
           <div className='h-8 w-40 bg-zinc-900 rounded-lg animate-pulse'></div>
           <div className='h-10 w-10 bg-zinc-900 rounded-full animate-pulse'></div>

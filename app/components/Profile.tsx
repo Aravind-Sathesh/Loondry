@@ -67,7 +67,7 @@ export default function Profile({ auth, onLogout }: ProfileProps) {
   };
 
   return (
-    <div className='h-screen overflow-auto pb-24 px-5 pt-8'>
+    <div className='pb-24 px-5 pt-8'>
       {/* Header */}
       <div className='flex items-center justify-between mb-8'>
         <h1 className='text-3xl font-bold text-zinc-900 dark:text-white'>

@@ -111,6 +111,11 @@ async function handler(req: NextRequest) {
           data: {
             instance_id,
           },
+          webpush: {
+            notification: {
+              icon: '/icon-192x192.png',
+            },
+          },
         });
         console.log(`[QStash] Push notification sent for order ${instance_id}`);
       } catch (fcmError) {
