@@ -19,14 +19,14 @@ export default function BottomNav({
 
   return (
     <div className='fixed bottom-6 left-1/2 -translate-x-1/2 z-40'>
-      <div className='flex items-center gap-1 h-16 bg-[#111111] border px-2 border-zinc-800 rounded-full shadow-2xl backdrop-blur-xl'>
+      <div className='flex items-center gap-1 px-4 h-16 bg-[#111111] border border-zinc-800 rounded-full shadow-2xl backdrop-blur-xl'>
         {navItems.map(({ id, icon: Icon, label }) => {
           const isActive = activeScreen === id;
           return (
             <button
               key={id}
               onClick={() => onScreenChange(id)}
-              className={`flex flex-col items-center justify-center gap-1 py-2 px-4 rounded-full transition-all`}
+              className={`flex flex-col items-center justify-center gap-1 py-2 w-[64px] rounded-full transition-all`}
             >
               <Icon
                 size={20}

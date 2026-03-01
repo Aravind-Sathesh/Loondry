@@ -155,7 +155,9 @@ export default function SubmitOrder({
           user_id: auth.userProfile.user_id,
           user_alias: auth.userProfile.user_alias,
           desig_id: auth.userProfile.desig_id,
-          desig_name: auth.userProfile.desig_name,
+          desig_name:
+            localStorage.getItem('custom_roll_number') ||
+            auth.userProfile.desig_name,
         },
         time_zone: 'Asia/Calcutta',
         user_agent: navigator.userAgent,
@@ -179,7 +181,9 @@ export default function SubmitOrder({
           },
         },
         wash_type: 'WASH & IRON',
-        s_roll_no: auth.userProfile.desig_name,
+        s_roll_no:
+          localStorage.getItem('custom_roll_number') ||
+          auth.userProfile.desig_name,
         hostel_name: 'Ram Bhavan',
         s_email_id: auth.userProfile.s_email_id,
         _mo_i_understand_that_any_clothes_exceeding_25_pcs_will_be_returned_by_the_laundry:
@@ -365,16 +369,41 @@ export default function SubmitOrder({
                   {item.code}
                 </div>
               </div>
-              <input
-                type='number'
-                min='0'
-                placeholder='0'
-                value={item.quantity}
-                onChange={(e) =>
-                  handleQuantityChange(item.code, e.target.value)
-                }
-                className='w-20 px-3 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg text-center text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all'
-              />
+              <div className='flex items-center gap-2'>
+                <button
+                  type='button'
+                  onClick={() => {
+                    const currentQty = parseInt(item.quantity) || 0;
+                    if (currentQty > 0) {
+                      handleQuantityChange(item.code, String(currentQty - 1));
+                    }
+                  }}
+                  className='w-6 h-10 flex items-center justify-center rounded-lg transition-colors'
+                >
+                  -
+                </button>
+                <input
+                  type='number'
+                  min='0'
+                  placeholder='0'
+                  value={item.quantity}
+                  onChange={(e) =>
+                    handleQuantityChange(item.code, e.target.value)
+                  }
+                  className='w-14 px-2 py-2 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg text-center text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all font-medium appearance-none'
+                  style={{ MozAppearance: 'textfield' }}
+                />
+                <button
+                  type='button'
+                  onClick={() => {
+                    const currentQty = parseInt(item.quantity) || 0;
+                    handleQuantityChange(item.code, String(currentQty + 1));
+                  }}
+                  className='w-6 h-10 flex items-center justify-center rounded-lg transition-colors'
+                >
+                  +
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -401,8 +430,8 @@ export default function SubmitOrder({
       </form>
 
       <div className='fixed bottom-24 left-0 right-0 z-20 mx-6'>
-        <div className='flex items-center justify-between py-4 px-4 bg-zinc-100/95 dark:bg-zinc-900/95 backdrop-blur-xl rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-lg'>
-          <div className='text-sm font-medium text-zinc-700 dark:text-zinc-300'>
+        <div className='flex items-center justify-between py-4 px-5 bg-white dark:bg-zinc-800 backdrop-blur-3xl rounded-2xl border border-zinc-200 dark:border-zinc-700 shadow-2xl'>
+          <div className='text-sm font-semibold text-zinc-800 dark:text-zinc-100'>
             {summary.types} types | {summary.units} units
           </div>
           <button
