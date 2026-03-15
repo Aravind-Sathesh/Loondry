@@ -9,9 +9,17 @@ const MAX_POLLS = 48;
 async function handler(req: NextRequest) {
   try {
     const payload = await req.json();
+    console.log(
+      '[QStash] Webhook received for poll-order. Payload:',
+      JSON.stringify(payload),
+    );
     const { instance_id, refresh_token, fcm_token, poll_count = 0 } = payload;
+    console.log(
+      `[QStash] Extracting parameters: instance_id=${instance_id}, poll_count=${poll_count}`,
+    );
 
     if (!instance_id || !refresh_token || !fcm_token) {
+      console.error('[QStash] Missing required parameters. Aborting.');
       return NextResponse.json(
         { message: 'Missing required payload parameters' },
         { status: 400 },

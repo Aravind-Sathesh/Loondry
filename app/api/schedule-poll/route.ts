@@ -3,9 +3,17 @@ import { getQstash } from '@/app/lib/qstash';
 
 export async function POST(req: NextRequest) {
   try {
-    const { instance_id, refresh_token, fcm_token } = await req.json();
+    const body = await req.json();
+    console.log(
+      '[QStash] Webhook received for schedule-poll. Payload:',
+      JSON.stringify(body),
+    );
+    const { instance_id, refresh_token, fcm_token, delay = '36h' } = body;
 
     if (!instance_id || !refresh_token || !fcm_token) {
+      console.error(
+        '[QStash] Missing required parameters. Aborting schedule-poll.',
+      );
       return NextResponse.json(
         {
           message:
@@ -22,7 +30,7 @@ export async function POST(req: NextRequest) {
       : `${protocol}://${host}`;
 
     const qstash = getQstash();
-    // Publish the initial message to QStash, requesting a 36-hour delay before the first hit
+    // Publish the initial message to QStash, requesting a delay (default 36-hour) before the first hit
     const response = await qstash.publishJSON({
       url: `${domain}/api/poll-order`,
       body: {
@@ -31,7 +39,7 @@ export async function POST(req: NextRequest) {
         fcm_token,
         poll_count: 0,
       },
-      delay: '36h',
+      delay: delay,
       retries: 3,
     });
 

@@ -19,7 +19,7 @@ interface ProfileProps {
 
 export default function Profile({ auth, onLogout }: ProfileProps) {
   const { userProfile } = auth;
-  const [isTestingPush, setIsTestingPush] = useState(false);
+  const [isTestingQStash, setIsTestingQStash] = useState(false);
   const [rollNumber, setRollNumber] = useState(userProfile.desig_name);
   const [isEditingRoll, setIsEditingRoll] = useState(false);
 
@@ -33,8 +33,8 @@ export default function Profile({ auth, onLogout }: ProfileProps) {
     setIsEditingRoll(false);
   };
 
-  const handleTestNotification = async () => {
-    setIsTestingPush(true);
+  const handleTestQStashPipeline = async () => {
+    setIsTestingQStash(true);
     try {
       const { getToken } = await import('firebase/messaging');
       const { messaging } = await import('@/app/lib/firebase-client');
@@ -46,12 +46,25 @@ export default function Profile({ auth, onLogout }: ProfileProps) {
           vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
         });
         if (fcmToken) {
-          await fetch('/api/test-notification', {
+          const res = await fetch('/api/schedule-poll', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ fcm_token: fcmToken }),
+            body: JSON.stringify({
+              instance_id: 'test_instance_' + Date.now(),
+              refresh_token:
+                localStorage.getItem('laundry_refresh_token') || 'dummy_token',
+              fcm_token: fcmToken,
+              delay: '10s',
+            }),
           });
-          alert('Test notification sent! You should receive it shortly.');
+          const data = await res.json();
+          if (res.ok) {
+            alert(
+              `Test scheduled in QStash! Message ID: ${data.messageId}. Check Next.js console in 10s.`,
+            );
+          } else {
+            alert(`Failed: ${data.message || JSON.stringify(data)}`);
+          }
         } else {
           alert('Could not get FCM token. Please check your Firebase config.');
         }
@@ -59,10 +72,10 @@ export default function Profile({ auth, onLogout }: ProfileProps) {
         alert('Notification permission denied.');
       }
     } catch (error) {
-      console.error('Test notification failed:', error);
-      alert('Failed to send test notification. Check console for details.');
+      console.error('Test QStash failed:', error);
+      alert('Failed to schedule QStash test. Check console for details.');
     } finally {
-      setIsTestingPush(false);
+      setIsTestingQStash(false);
     }
   };
 
@@ -132,23 +145,23 @@ export default function Profile({ auth, onLogout }: ProfileProps) {
           </div>
         </div>
 
-        {/* Test notification */}
+        {/* Test QStash Auto-Notifier Pipeline */}
         <div className='bg-zinc-900 border border-zinc-800 rounded-2xl'>
           <button
-            onClick={handleTestNotification}
-            disabled={isTestingPush}
+            onClick={handleTestQStashPipeline}
+            disabled={isTestingQStash}
             className='w-full flex items-center gap-3 px-4 py-3.5 hover:bg-zinc-800/60 rounded-2xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
           >
-            <BellRing size={16} className='text-blue-500 shrink-0' />
+            <BellRing size={16} className='text-sky-500 shrink-0' />
             <div className='text-left flex-1'>
               <p className='text-sm font-medium text-white'>
-                Test Push Notifications
+                Test QStash Auto-Notifier (10s)
               </p>
               <p className='text-xs text-zinc-500'>
-                Send a test to this device
+                Schedules a mock poll for 10 seconds from now
               </p>
             </div>
-            {isTestingPush && (
+            {isTestingQStash && (
               <Loader2 size={14} className='text-zinc-500 animate-spin' />
             )}
           </button>
