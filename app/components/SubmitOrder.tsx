@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { Save, Download, Loader2 } from 'lucide-react';
 
 const allLaundryItems = [
   { code: 'LI006', name: 'T-Shirt', price: 1, uom: 'pcs' },
@@ -56,12 +57,14 @@ interface SubmitOrderProps {
       desig_name: string;
       s_email_id: string;
     };
-  };
+  } | null;
+  isCheckingSession?: boolean;
   onLogout: () => void;
 }
 
 export default function SubmitOrder({
   auth,
+  isCheckingSession,
 }: Omit<SubmitOrderProps, 'onLogout'>) {
   const [laundryItems, setLaundryItems] = useState(allLaundryItems);
   const [weekNumber, setWeekNumber] = useState('');
@@ -113,6 +116,7 @@ export default function SubmitOrder({
   };
 
   const buildPayload = () => {
+    if (!auth) return null;
     const values = [];
     let total_line_items = 0,
       total_units = 0,
@@ -198,13 +202,35 @@ export default function SubmitOrder({
     };
   };
 
+  const handleSaveItems = () => {
+    localStorage.setItem('saved_laundry_items', JSON.stringify(laundryItems));
+    setResponseMessage({ text: 'Items saved locally!', type: 'success' });
+  };
+
+  const handleLoadItems = () => {
+    const saved = localStorage.getItem('saved_laundry_items');
+    if (saved) {
+      setLaundryItems(JSON.parse(saved));
+      setResponseMessage({ text: 'Items loaded!', type: 'success' });
+    } else {
+      setResponseMessage({ text: 'No saved items found.', type: 'error' });
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!auth) {
+      setResponseMessage({
+        text: 'Please login from the Profile tab to submit your order.',
+        type: 'error',
+      });
+      return;
+    }
     setIsLoading(true);
     setResponseMessage({ text: 'Submitting order...', type: '' });
 
     const payload = buildPayload();
-    if (payload.payload.enter_washing_load.values.length === 0) {
+    if (!payload || payload.payload.enter_washing_load.values.length === 0) {
       setResponseMessage({
         text: 'Please add at least one item.',
         type: 'error',
@@ -295,9 +321,32 @@ export default function SubmitOrder({
   return (
     <div className='min-h-[100dvh] pb-24 px-6 pt-8'>
       <div className='flex items-center justify-between mb-8'>
-        <h1 className='text-3xl font-bold text-zinc-900 dark:text-white'>
-          New Order
-        </h1>
+        <div className='flex items-center gap-3'>
+          <h1 className='text-3xl font-bold text-zinc-900 dark:text-white'>
+            New Order
+          </h1>
+          {isCheckingSession && (
+            <Loader2 size={24} className='text-zinc-500 animate-spin' />
+          )}
+        </div>
+        <div className='flex gap-2'>
+          <button
+            type='button'
+            onClick={handleLoadItems}
+            className='p-2 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-lg hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors'
+            title='Load Saved Items'
+          >
+            <Download size={20} />
+          </button>
+          <button
+            type='button'
+            onClick={handleSaveItems}
+            className='p-2 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-lg hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors'
+            title='Save Items'
+          >
+            <Save size={20} />
+          </button>
+        </div>
       </div>
       <form onSubmit={handleSubmit} className='space-y-6'>
         <div className='space-y-4'>

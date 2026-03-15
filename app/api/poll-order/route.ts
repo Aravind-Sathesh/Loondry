@@ -71,8 +71,10 @@ async function handler(req: NextRequest) {
           Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
-          pageindex: 1,
-          pagesize: 50,
+          filter: '_mo_sub={{_MO_USER_DESIGNATION}}',
+          page_number: 1,
+          page_size: 100,
+          sort: '_mo_updated_at',
         }),
       },
     );
@@ -127,6 +129,13 @@ async function handler(req: NextRequest) {
         // Do not fail the webhook so it doesn't loop infinitely if the token is invalid
       }
       return NextResponse.json({ message: 'Order ready, notification sent' });
+    } else if (order.status === 'COLLECTED') {
+      console.log(
+        `[QStash] Order ${instance_id} is COLLECTED. Stopping poll loop.`,
+      );
+      return NextResponse.json({
+        message: 'Order collected, poll loop terminated',
+      });
     } else {
       // Order is still pending or washing, enqueue next poll
       console.log(

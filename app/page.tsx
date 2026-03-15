@@ -75,56 +75,27 @@ export default function Home() {
     setAuth(authData);
   };
 
-  if (isCheckingSession) {
-    return (
-      <div className='min-h-[80vh] bg-black px-6 pt-8 pb-24'>
-        <div className='flex justify-between items-center mb-8'>
-          <div className='h-8 w-40 bg-zinc-900 rounded-lg animate-pulse'></div>
-          <div className='h-10 w-10 bg-zinc-900 rounded-full animate-pulse'></div>
-        </div>
-
-        <div className='space-y-6'>
-          <div className='space-y-2'>
-            <div className='h-4 w-24 bg-zinc-900 rounded animate-pulse'></div>
-            <div className='h-12 w-full bg-zinc-900 rounded-xl animate-pulse'></div>
-          </div>
-          <div className='space-y-2'>
-            <div className='h-4 w-28 bg-zinc-900 rounded animate-pulse'></div>
-            <div className='h-12 w-full bg-zinc-900 rounded-xl animate-pulse'></div>
-          </div>
-
-          <div className='h-12 w-full bg-zinc-900 rounded-xl animate-pulse mt-8'></div>
-
-          <div className='space-y-3 mt-4'>
-            {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className='h-20 w-full bg-zinc-900 rounded-xl animate-pulse border border-zinc-800'
-              ></div>
-            ))}
-          </div>
-        </div>
-
-        <div className='fixed bottom-0 left-0 right-0 h-24 bg-zinc-900/50 backdrop-blur-lg border-t border-zinc-800'></div>
-      </div>
-    );
-  }
-
-  if (!auth) {
-    return (
-      <div className='max-w-md mx-auto'>
-        <Login onLoginSuccess={handleLoginSuccess} />
-      </div>
-    );
-  }
-
   return (
     <div>
-      {activeScreen === 'submit' && <SubmitOrder auth={auth} />}
-      {activeScreen === 'history' && <OrderHistory auth={auth} />}
-      {activeScreen === 'profile' && (
-        <Profile auth={auth} onLogout={handleLogout} />
+      {activeScreen === 'submit' && (
+        <SubmitOrder auth={auth} isCheckingSession={isCheckingSession} />
       )}
+      {activeScreen === 'history' &&
+        (auth ? (
+          <OrderHistory auth={auth} />
+        ) : (
+          <div className='pt-48 px-6 text-center text-zinc-500'>
+            Please login from Profile to view history.
+          </div>
+        ))}
+      {activeScreen === 'profile' &&
+        (auth ? (
+          <Profile auth={auth} onLogout={handleLogout} />
+        ) : (
+          <div className='max-w-md mx-auto'>
+            <Login onLoginSuccess={handleLoginSuccess} />
+          </div>
+        ))}
       <BottomNav activeScreen={activeScreen} onScreenChange={setActiveScreen} />
     </div>
   );
