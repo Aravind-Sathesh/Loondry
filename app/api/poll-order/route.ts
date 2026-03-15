@@ -34,24 +34,20 @@ async function handler(req: NextRequest) {
     }
 
     // 1. Refresh the token
-    const tokenRes = await fetch(
-      'https://api.mobileoffize.com/identity/api/account/token/v2',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-mo-template-id': '648f3c962722d33dc35c8e37',
-        },
-        body: JSON.stringify({
-          meta: {
-            team_id: 'BPA9NWV7LD6FRYN',
-          },
-          payload: {
-            refresh_token,
-          },
-        }),
-      },
-    );
+    const tokenUrl =
+      'https://api.mobileoffize.com/identity/api/account/token/v2';
+    const tokenRes = await fetch(tokenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        app_id: '45ed7a13-2a1e-4430-ae1b-5e8e1aae2483',
+        grant_type: 'refresh_token',
+        refresh_token: refresh_token,
+        team_id: 'BPA9NWV7LD6FRYN',
+        time_zone: 'Asia/Calcutta',
+        user_agent: 'navigator.userAgent/1.0',
+      }),
+    });
 
     if (!tokenRes.ok) {
       console.error('[QStash] Token refresh failed', await tokenRes.text());
