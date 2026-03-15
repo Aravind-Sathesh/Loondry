@@ -59,7 +59,7 @@ async function handler(req: NextRequest) {
     }
 
     const tokenData = await tokenRes.json();
-    const accessToken = tokenData.payload.access_token;
+    const accessToken = tokenData.access_token;
 
     // 2. Poll the order status
     const pollRes = await fetch(
