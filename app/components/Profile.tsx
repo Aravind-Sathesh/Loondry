@@ -80,7 +80,7 @@ export default function Profile({ auth, onLogout }: ProfileProps) {
   };
 
   return (
-    <div className='fixed inset-0 z-0 overflow-hidden pb-24 px-5 pt-[max(env(safe-area-inset-top),3rem)] bg-white dark:bg-[#111111]'>
+    <div className='min-h-[100dvh] overflow-hidden pb-24 px-5 pt-[max(env(safe-area-inset-top),3rem)]'>
       {/* Header */}
       <div className='flex items-center justify-between mb-8'>
         <h1 className='text-3xl font-bold text-zinc-900 dark:text-white'>
