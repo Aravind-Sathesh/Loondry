@@ -1,7 +1,13 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Save, Download, Loader2 } from 'lucide-react';
+import {
+  Save,
+  Download,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+} from 'lucide-react';
 
 const allLaundryItems = [
   { code: 'LI006', name: 'T-Shirt', price: 1, uom: 'pcs' },
@@ -14,6 +20,7 @@ const allLaundryItems = [
   { code: 'LI040', name: 'Undergarment', price: 1, uom: 'pcs' },
   { code: 'LI029', name: 'Handkerchief', price: 1, uom: 'pcs' },
   { code: 'LI037', name: 'Towel', price: 1, uom: 'pcs' },
+  { code: 'LI042', name: 'Others', price: 1, uom: 'pcs' },
   { code: 'LI010', name: 'Sweater / Cardigan/Jerkin', price: 1, uom: 'pcs' },
   { code: 'LI009', name: 'Denim Jacket', price: 1, uom: 'pcs' },
   { code: 'LI001', name: 'Blazer / Sport Jacket', price: 1, uom: 'pcs' },
@@ -44,7 +51,6 @@ const allLaundryItems = [
   { code: 'LI032', name: 'Salwar', price: 1, uom: 'pcs' },
   { code: 'LI033', name: 'Kameez', price: 1, uom: 'pcs' },
   { code: 'LI034', name: 'Ladies Top', price: 1, uom: 'pcs' },
-  { code: 'LI042', name: 'Others', price: 1, uom: 'pcs' },
 ].map((item) => ({ ...item, quantity: '' }));
 
 interface SubmitOrderProps {
@@ -95,6 +101,15 @@ export default function SubmitOrder({
     });
     setSummary({ types, units });
   }, [laundryItems]);
+
+  useEffect(() => {
+    if (responseMessage.text && responseMessage.type) {
+      const timer = setTimeout(() => {
+        setResponseMessage({ text: '', type: '' });
+      }, 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [responseMessage]);
 
   const getWeekNumber = (d: Date) => {
     d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -466,15 +481,28 @@ export default function SubmitOrder({
         </button>
 
         {responseMessage.text && (
-          <p
-            className={`text-center text-sm mb-24 ${
-              responseMessage.type === 'success'
-                ? 'text-green-600 dark:text-green-400'
-                : 'text-red-600 dark:text-red-400'
-            }`}
-          >
-            {responseMessage.text}
-          </p>
+          <div className='fixed bottom-44 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ease-in-out'>
+            <div
+              className={`flex items-center gap-2 px-5 py-3 rounded-full shadow-2xl border backdrop-blur-xl text-sm font-semibold max-w-[90vw] text-center ${
+                responseMessage.type === 'success'
+                  ? 'bg-green-50/95 dark:bg-green-900/95 border-green-200 dark:border-green-800 text-green-700 dark:text-green-300'
+                  : responseMessage.type === 'error'
+                    ? 'bg-red-50/95 dark:bg-red-900/95 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300'
+                    : 'bg-zinc-50/95 dark:bg-zinc-800/95 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300'
+              }`}
+            >
+              {responseMessage.type === 'success' && (
+                <CheckCircle2 size={18} className='shrink-0' />
+              )}
+              {responseMessage.type === 'error' && (
+                <AlertCircle size={18} className='shrink-0' />
+              )}
+              {!responseMessage.type && (
+                <Loader2 size={18} className='animate-spin shrink-0' />
+              )}
+              <span className='truncate'>{responseMessage.text}</span>
+            </div>
+          </div>
         )}
       </form>
 
