@@ -46,21 +46,36 @@ export default function Profile({ auth, onLogout }: ProfileProps) {
           vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
         });
         if (fcmToken) {
+          const histRes = await fetch('/api/get-history', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${auth.accessToken}`,
+            },
+          });
+          const historyData = await histRes.json();
+          if (!histRes.ok || !historyData || historyData.length === 0) {
+            alert('No recent orders found to test with.');
+            setIsTestingQStash(false);
+            return;
+          }
+          const actualInstanceId = historyData[0].data._mo_instance_id;
+
           const res = await fetch('/api/schedule-poll', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              instance_id: 'test_instance_' + Date.now(),
+              instance_id: actualInstanceId,
               refresh_token:
                 localStorage.getItem('laundry_refresh_token') || 'dummy_token',
               fcm_token: fcmToken,
-              delay: '10s',
+              delay: '5m',
             }),
           });
           const data = await res.json();
           if (res.ok) {
             alert(
-              `Test scheduled in QStash! Message ID: ${data.messageId}. Check Next.js console in 10s.`,
+              `Tracking scheduled! Will check order ${actualInstanceId} in 5m. Msg: ${data.messageId}`,
             );
           } else {
             alert(`Failed: ${data.message || JSON.stringify(data)}`);
@@ -155,10 +170,10 @@ export default function Profile({ auth, onLogout }: ProfileProps) {
             <BellRing size={16} className='text-sky-500 shrink-0' />
             <div className='text-left flex-1'>
               <p className='text-sm font-medium text-white'>
-                Test QStash Auto-Notifier (10s)
+                Test QStash Auto-Notifier (5m)
               </p>
               <p className='text-xs text-zinc-500'>
-                Schedules a mock poll for 10 seconds from now
+                Schedules a mock poll for 5 minutes from now
               </p>
             </div>
             {isTestingQStash && (
