@@ -24,4 +24,13 @@ messaging.onBackgroundMessage((payload) => {
     '[firebase-messaging-sw.js] Received background message ',
     payload,
   );
+
+  const notificationTitle = payload.notification?.title || 'Loondry';
+  const notificationOptions = {
+    body: payload.notification?.body || 'You have a new notification.',
+    icon: payload.notification?.icon || '/icon-192x192.png',
+    data: payload.data,
+  };
+
+  self.registration.showNotification(notificationTitle, notificationOptions);
 });
