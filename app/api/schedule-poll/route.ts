@@ -5,14 +5,14 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     console.log(
-      '[QStash] Webhook received for schedule-poll. Payload:',
+      '[schedule-poll] Payload:',
       JSON.stringify(body),
     );
     const { instance_id, refresh_token, fcm_token, delay = '36h' } = body;
 
     if (!instance_id || !refresh_token || !fcm_token) {
       console.error(
-        '[QStash] Missing required parameters. Aborting schedule-poll.',
+        '[schedule-poll] Missing required parameters. Aborting.',
       );
       return NextResponse.json(
         {
@@ -29,10 +29,17 @@ export async function POST(req: NextRequest) {
       ? `https://${process.env.VERCEL_URL}`
       : `${protocol}://${host}`;
 
+    const targetUrl = `${domain}/api/poll-order`;
+    const qstashToken = process.env.QSTASH_TOKEN;
+    console.log(
+      `[schedule-poll] domain=${domain}, targetUrl=${targetUrl}, delay=${delay}, tokenPresent=${!!qstashToken}, tokenPrefix=${qstashToken?.substring(0, 8)}...`,
+    );
+
     const qstash = getQstash();
-    // Publish the initial message to QStash, requesting a delay (default 36-hour) before the first hit
+    console.log('[schedule-poll] Calling qstash.publishJSON...');
+
     const response = await qstash.publishJSON({
-      url: `${domain}/api/poll-order`,
+      url: targetUrl,
       body: {
         instance_id,
         refresh_token,
@@ -43,12 +50,19 @@ export async function POST(req: NextRequest) {
       retries: 3,
     });
 
+    console.log(
+      '[schedule-poll] QStash publish succeeded:',
+      JSON.stringify(response),
+    );
+
     return NextResponse.json({
       message: 'Successfully scheduled poll',
       messageId: response.messageId,
     });
   } catch (error: Error | unknown) {
-    console.error('Error scheduling poll:', error);
+    console.error('[schedule-poll] ERROR name:', error instanceof Error ? error.name : 'N/A');
+    console.error('[schedule-poll] ERROR message:', error instanceof Error ? error.message : String(error));
+    console.error('[schedule-poll] ERROR stack:', error instanceof Error ? error.stack : 'N/A');
     return NextResponse.json(
       {
         message: 'Internal server error',
