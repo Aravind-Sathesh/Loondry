@@ -80,23 +80,48 @@ async function handler(req: NextRequest) {
     );
 
     if (!pollRes.ok) {
-      console.error('[QStash] Polling failed', await pollRes.text());
+      console.error('[poll-order] Polling failed', await pollRes.text());
       return NextResponse.json({ message: 'Polling failed' }, { status: 500 });
     }
 
     const pollData = await pollRes.json();
-    const orderItems = pollData.data || [];
-
-    // Find the specific order in the history
-    const order = orderItems.find(
-      (item: { _mo_instance_id: string }) =>
-        item._mo_instance_id === instance_id,
+    console.log(
+      `[poll-order] Response type=${Array.isArray(pollData) ? 'array' : typeof pollData}, length=${Array.isArray(pollData) ? pollData.length : 'N/A'}, hasDataProp=${!!pollData?.data}`,
     );
+
+    // The API returns a top-level array: [{ data: { _mo_instance_id, status, ... }, ... }]
+    // Normalize: if it's already an array, use it; if it's { data: [...] }, use .data
+    const orderItems: Array<Record<string, unknown>> = Array.isArray(pollData)
+      ? pollData
+      : Array.isArray(pollData?.data)
+        ? pollData.data
+        : [];
+
+    // Search for the order - check both item._mo_instance_id and item.data._mo_instance_id
+    const order = orderItems.find((item) => {
+      const itemData = (item.data || item) as Record<string, unknown>;
+      return itemData._mo_instance_id === instance_id;
+    });
+
+    // Extract status from the matching order's data sub-object
+    const orderData = order
+      ? ((order.data || order) as Record<string, unknown>)
+      : null;
 
     if (!order) {
       console.log(
-        `[QStash] Order ${instance_id} not found in history. Retrying later.`,
+        `[poll-order] Order ${instance_id} not found in ${orderItems.length} items. Retrying later.`,
       );
+      if (orderItems.length > 0) {
+        const sampleItem = orderItems[0];
+        const sampleData = (sampleItem.data || sampleItem) as Record<string, unknown>;
+        console.log(
+          `[poll-order] Sample item keys: ${Object.keys(sampleItem).join(', ')}`,
+        );
+        console.log(
+          `[poll-order] Sample item._mo_instance_id=${sampleData._mo_instance_id}`,
+        );
+      }
       // Enqueue next poll
       await enqueueNextPoll(payload);
       return NextResponse.json({
@@ -104,7 +129,10 @@ async function handler(req: NextRequest) {
       });
     }
 
-    if (order.status === 'READY FOR PICKUP') {
+    const status = orderData!.status as string | undefined;
+    console.log(`[poll-order] Found order ${instance_id}, status=${status}`);
+
+    if (status === 'READY FOR PICKUP') {
       // 3. Send Push Notification
       try {
         const messaging = getMessaging();
@@ -123,15 +151,15 @@ async function handler(req: NextRequest) {
             },
           },
         });
-        console.log(`[QStash] Push notification sent for order ${instance_id}`);
+        console.log(`[poll-order] Push notification sent for order ${instance_id}`);
       } catch (fcmError) {
-        console.error('[QStash] FCM Error:', fcmError);
+        console.error('[poll-order] FCM Error:', fcmError);
         // Do not fail the webhook so it doesn't loop infinitely if the token is invalid
       }
       return NextResponse.json({ message: 'Order ready, notification sent' });
-    } else if (order.status === 'COLLECTED') {
+    } else if (status === 'COLLECTED') {
       console.log(
-        `[QStash] Order ${instance_id} is COLLECTED. Stopping poll loop.`,
+        `[poll-order] Order ${instance_id} is COLLECTED. Stopping poll loop.`,
       );
       return NextResponse.json({
         message: 'Order collected, poll loop terminated',
@@ -139,7 +167,7 @@ async function handler(req: NextRequest) {
     } else {
       // Order is still pending or washing, enqueue next poll
       console.log(
-        `[QStash] Order ${instance_id} status is ${order.status}. Enqueueing next poll.`,
+        `[poll-order] Order ${instance_id} status is ${status}. Enqueueing next poll.`,
       );
       await enqueueNextPoll(payload);
       return NextResponse.json({
@@ -161,9 +189,14 @@ async function handler(req: NextRequest) {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function enqueueNextPoll(currentPayload: any) {
   const nextPollCount = (currentPayload.poll_count || 0) + 1;
+  // Netlify sets URL automatically; SITE_URL is a custom env var; fallback to hardcoded domain
+  const domain =
+    process.env.SITE_URL ||
+    process.env.URL ||
+    'https://loondry-submitter.netlify.app';
   const qstash = getQstash();
   await qstash.publishJSON({
-    url: `https://${process.env.VERCEL_URL || 'your-domain.com'}/api/poll-order`,
+    url: `${domain}/api/poll-order`,
     body: {
       ...currentPayload,
       poll_count: nextPollCount,
