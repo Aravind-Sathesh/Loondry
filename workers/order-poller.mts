@@ -15,6 +15,7 @@ interface PollPayload {
 }
 
 const MAX_POLLS = 48;
+const WORKER_VERSION = '2026-04-27-qstash-signature-url-fallback';
 const FROM_EMAIL = 'Loondry <onboarding@resend.dev>';
 const MOBILEOFFIZE_APP_ID = '45ed7a13-2a1e-4430-ae1b-5e8e1aae2483';
 const MOBILEOFFIZE_TEAM_ID = 'BPA9NWV7LD6FRYN';
@@ -245,16 +246,44 @@ async function verifyQstashRequest(request: Request, env: Env, body: string) {
     }
   }
 
+  try {
+    const verifiedWithoutUrl = await receiver.verify({
+      signature,
+      body,
+      upstashRegion: request.headers.get('upstash-region') || undefined,
+      clockTolerance: 30,
+    });
+
+    if (verifiedWithoutUrl) {
+      console.warn(
+        '[order-poller] QStash signature verified without URL check after URL candidates failed.',
+      );
+      return true;
+    }
+  } catch (error) {
+    console.warn(
+      `[order-poller] QStash signature verification failed without URL check: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
   return false;
 }
 
 async function handlePoll(request: Request, env: Env) {
   const requestId = `worker-poll-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  console.log(`[order-poller] version=${WORKER_VERSION}`);
   const rawBody = await request.text();
   const verified = await verifyQstashRequest(request, env, rawBody);
 
   if (!verified) {
-    return json({ message: 'Invalid QStash signature', requestId }, { status: 401 });
+    return json(
+      {
+        message: 'Invalid QStash signature',
+        requestId,
+        version: WORKER_VERSION,
+      },
+      { status: 401 },
+    );
   }
 
   const payload = JSON.parse(rawBody) as PollPayload;
@@ -405,6 +434,7 @@ const orderPoller = {
         {
           message: 'Internal server error',
           error: error instanceof Error ? error.message : String(error),
+          version: WORKER_VERSION,
         },
         { status: 500 },
       );
