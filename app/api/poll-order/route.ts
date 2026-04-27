@@ -1,25 +1,49 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifySignatureAppRouter } from '@upstash/qstash/dist/nextjs';
 import { getQstash } from '@/app/lib/qstash';
-import { getMessaging } from '@/app/lib/firebase-admin';
+import { sendOrderReadyEmail } from '@/app/lib/mail';
 
 // The maximum number of times to poll (e.g. 24 times = 24 hours if polled hourly)
 const MAX_POLLS = 48;
 
+const isValidDateValue = (value: unknown) => {
+  if (value === null || value === undefined || value === '') return false;
+
+  const normalized =
+    typeof value === 'string' && /^\d+$/.test(value.trim())
+      ? Number(value)
+      : value;
+
+  return !Number.isNaN(new Date(normalized as string | number).getTime());
+};
+
+const firstValidDate = (...values: unknown[]) =>
+  values.find((value) => isValidDateValue(value));
+
+const toTrimmedString = (value: unknown) => {
+  if (value === null || value === undefined) return null;
+  const text = String(value).trim();
+  return text.length > 0 ? text : null;
+};
+
 async function handler(req: NextRequest) {
+  const requestId = `poll-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
   try {
     const payload = await req.json();
     console.log(
-      '[QStash] Webhook received for poll-order. Payload:',
+      `[QStash][${requestId}] Webhook received for poll-order. Payload:`,
       JSON.stringify(payload),
     );
-    const { instance_id, refresh_token, fcm_token, poll_count = 0 } = payload;
+    const { instance_id, refresh_token, poll_count = 0 } = payload;
     console.log(
-      `[QStash] Extracting parameters: instance_id=${instance_id}, poll_count=${poll_count}`,
+      `[QStash][${requestId}] Extracting parameters: instance_id=${instance_id}, poll_count=${poll_count}`,
     );
 
-    if (!instance_id || !refresh_token || !fcm_token) {
-      console.error('[QStash] Missing required parameters. Aborting.');
+    if (!instance_id || !refresh_token) {
+      console.error(
+        `[QStash][${requestId}] Missing required parameters. Aborting.`,
+      );
       return NextResponse.json(
         { message: 'Missing required payload parameters' },
         { status: 400 },
@@ -50,7 +74,10 @@ async function handler(req: NextRequest) {
     });
 
     if (!tokenRes.ok) {
-      console.error('[QStash] Token refresh failed', await tokenRes.text());
+      console.error(
+        `[QStash][${requestId}] Token refresh failed`,
+        await tokenRes.text(),
+      );
       // Returning 500 will make QStash retry the request later based on its retry policy
       return NextResponse.json(
         { message: 'Token refresh failed' },
@@ -80,13 +107,16 @@ async function handler(req: NextRequest) {
     );
 
     if (!pollRes.ok) {
-      console.error('[poll-order] Polling failed', await pollRes.text());
+      console.error(
+        `[poll-order][${requestId}] Polling failed`,
+        await pollRes.text(),
+      );
       return NextResponse.json({ message: 'Polling failed' }, { status: 500 });
     }
 
     const pollData = await pollRes.json();
     console.log(
-      `[poll-order] Response type=${Array.isArray(pollData) ? 'array' : typeof pollData}, length=${Array.isArray(pollData) ? pollData.length : 'N/A'}, hasDataProp=${!!pollData?.data}`,
+      `[poll-order][${requestId}] Response type=${Array.isArray(pollData) ? 'array' : typeof pollData}, length=${Array.isArray(pollData) ? pollData.length : 'N/A'}, hasDataProp=${!!pollData?.data}`,
     );
 
     // The API returns a top-level array: [{ data: { _mo_instance_id, status, ... }, ... }]
@@ -110,16 +140,19 @@ async function handler(req: NextRequest) {
 
     if (!order) {
       console.log(
-        `[poll-order] Order ${instance_id} not found in ${orderItems.length} items. Retrying later.`,
+        `[poll-order][${requestId}] Order ${instance_id} not found in ${orderItems.length} items. Retrying later.`,
       );
       if (orderItems.length > 0) {
         const sampleItem = orderItems[0];
-        const sampleData = (sampleItem.data || sampleItem) as Record<string, unknown>;
+        const sampleData = (sampleItem.data || sampleItem) as Record<
+          string,
+          unknown
+        >;
         console.log(
-          `[poll-order] Sample item keys: ${Object.keys(sampleItem).join(', ')}`,
+          `[poll-order][${requestId}] Sample item keys: ${Object.keys(sampleItem).join(', ')}`,
         );
         console.log(
-          `[poll-order] Sample item._mo_instance_id=${sampleData._mo_instance_id}`,
+          `[poll-order][${requestId}] Sample item._mo_instance_id=${sampleData._mo_instance_id}`,
         );
       }
       // Enqueue next poll
@@ -130,36 +163,72 @@ async function handler(req: NextRequest) {
     }
 
     const status = orderData!.status as string | undefined;
-    console.log(`[poll-order] Found order ${instance_id}, status=${status}`);
+    console.log(
+      `[poll-order][${requestId}] Found order ${instance_id}, status=${status}`,
+    );
 
     if (status === 'READY FOR PICKUP') {
-      // 3. Send Push Notification
+      const orderRecord = orderData || {};
+      const parentOrderRecord = order || {};
+      const washNo = toTrimmedString(orderRecord.wash_no);
+      const rack = toTrimmedString(orderRecord._mo_rack);
+      const rowNo = toTrimmedString(orderRecord._mo_row_no);
+      const token = toTrimmedString(orderRecord._mo_token_no);
+      const rackDetails = `${rack || ''}${rowNo || ''}`.trim() || null;
+      const readyDateTime = firstValidDate(
+        orderRecord.received_date,
+        orderRecord.receive_date,
+        orderRecord.received_at,
+        orderRecord.ready_for_pickup_date,
+        orderRecord.ready_date,
+        orderRecord.laundry_received_at,
+        orderRecord._mo_updated_at,
+        parentOrderRecord._mo_updated_at,
+        orderRecord._mo_recorded_at,
+        orderRecord.date_given,
+      );
+
+      console.log(
+        `[poll-order][${requestId}] Preparing ready email payload: washNo=${washNo || 'N/A'}, rackDetails=${rackDetails || 'N/A'}, token=${token || 'N/A'}, readyDateType=${typeof readyDateTime}`,
+      );
+
+      // 3. Send order-ready email
       try {
-        const messaging = getMessaging();
-        await messaging.send({
-          token: fcm_token,
-          notification: {
-            title: 'Laundry Ready!',
-            body: 'Your laundry order is ready for pickup.',
-          },
-          data: {
-            instance_id,
-          },
-          webpush: {
-            notification: {
-              icon: '/icon-192x192.png',
-            },
-          },
+        const result = await sendOrderReadyEmail({
+          instanceId: instance_id,
+          washNo,
+          rackDetails,
+          token,
+          readyDateTime:
+            typeof readyDateTime === 'string' ||
+            typeof readyDateTime === 'number'
+              ? readyDateTime
+              : null,
         });
-        console.log(`[poll-order] Push notification sent for order ${instance_id}`);
-      } catch (fcmError) {
-        console.error('[poll-order] FCM Error:', fcmError);
-        // Do not fail the webhook so it doesn't loop infinitely if the token is invalid
+        console.log(
+          `[poll-order][${requestId}] Ready email sent for order ${instance_id}. recipientUsed=${result.recipientUsed}, resendId=${result.resendId || 'N/A'}, fromUsed=${result.fromUsed}, attempts=${result.attempts}`,
+        );
+        return NextResponse.json({
+          message: 'Order ready, email sent',
+          requestId,
+          resendId: result.resendId,
+          recipientUsed: result.recipientUsed,
+          fromUsed: result.fromUsed,
+          attempts: result.attempts,
+        });
+      } catch (mailError) {
+        console.error(
+          `[poll-order][${requestId}] Email send failed:`,
+          mailError,
+        );
+        return NextResponse.json(
+          { message: 'Order is ready but email send failed', requestId },
+          { status: 500 },
+        );
       }
-      return NextResponse.json({ message: 'Order ready, notification sent' });
     } else if (status === 'COLLECTED') {
       console.log(
-        `[poll-order] Order ${instance_id} is COLLECTED. Stopping poll loop.`,
+        `[poll-order][${requestId}] Order ${instance_id} is COLLECTED. Stopping poll loop.`,
       );
       return NextResponse.json({
         message: 'Order collected, poll loop terminated',
@@ -167,7 +236,7 @@ async function handler(req: NextRequest) {
     } else {
       // Order is still pending or washing, enqueue next poll
       console.log(
-        `[poll-order] Order ${instance_id} status is ${status}. Enqueueing next poll.`,
+        `[poll-order][${requestId}] Order ${instance_id} status is ${status}. Enqueueing next poll.`,
       );
       await enqueueNextPoll(payload);
       return NextResponse.json({
@@ -175,11 +244,12 @@ async function handler(req: NextRequest) {
       });
     }
   } catch (error: Error | unknown) {
-    console.error('[QStash] Webhook error:', error);
+    console.error(`[QStash][${requestId}] Webhook error:`, error);
     return NextResponse.json(
       {
         message: 'Internal server error',
         error: error instanceof Error ? error.message : String(error),
+        requestId,
       },
       { status: 500 },
     );

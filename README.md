@@ -1,5 +1,57 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Order Ready Email Pipeline
+
+The app uses QStash for delayed polling, a Cloudflare Worker for the order-status checks, and Resend for delivery when an order reaches `READY FOR PICKUP`.
+
+Netlify only schedules the first QStash message after an order is submitted. After that, QStash calls the Cloudflare Worker directly, so Netlify is not in the polling loop.
+
+Set these environment variables in Netlify:
+
+```bash
+QSTASH_TOKEN=your_qstash_token
+ORDER_POLL_WORKER_URL=https://loondry-order-poller.<your-subdomain>.workers.dev
+```
+
+Set these secrets in Cloudflare Workers:
+
+```bash
+QSTASH_TOKEN=your_qstash_token
+QSTASH_CURRENT_SIGNING_KEY=your_qstash_current_signing_key
+QSTASH_NEXT_SIGNING_KEY=your_qstash_next_signing_key
+RESEND_API_KEY=your_resend_api_key
+RESEND_TO_EMAIL=your_recipient@example.com
+```
+
+You can set them with Wrangler:
+
+```bash
+npx wrangler secret put QSTASH_TOKEN
+npx wrangler secret put QSTASH_CURRENT_SIGNING_KEY
+npx wrangler secret put QSTASH_NEXT_SIGNING_KEY
+npx wrangler secret put RESEND_API_KEY
+npx wrangler secret put RESEND_TO_EMAIL
+```
+
+Notes:
+
+- Netlify environment variables are not automatically passed to Cloudflare Workers or QStash.
+- QStash receives only the message payload and forwarded headers that the code explicitly sends.
+- Outgoing mail uses only two email env vars in the Worker: `RESEND_API_KEY` and `RESEND_TO_EMAIL`.
+- Request payload recipients are ignored by design.
+
+Deploy the Worker:
+
+```bash
+npm run worker:deploy
+```
+
+For local Worker testing:
+
+```bash
+npm run worker:dev
+```
+
 ## Getting Started
 
 First, run the development server:

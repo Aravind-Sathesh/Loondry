@@ -1,0 +1,6 @@
+name = "loondry-order-poller"
+main = "workers/order-poller.mts"
+compatibility_date = "2026-04-27"
+
+[observability]
+enabled = true

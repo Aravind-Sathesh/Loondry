@@ -69,6 +69,7 @@ interface SubmitOrderProps {
 }
 
 const LATEST_ORDER_STORAGE_KEY = 'latest_order';
+const LATEST_ORDER_INSTANCE_ID_STORAGE_KEY = 'latest_order_instance_id';
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object'
@@ -320,10 +321,15 @@ export default function SubmitOrder({
       const data = await res.json();
       if (res.ok) {
         const washNumber = extractWashNumber(data);
+        const instanceId = data._mo_instance_id;
 
         if (washNumber) {
           localStorage.setItem(LATEST_ORDER_STORAGE_KEY, washNumber);
           onLatestOrderPlaced?.(washNumber);
+        }
+
+        if (instanceId) {
+          localStorage.setItem(LATEST_ORDER_INSTANCE_ID_STORAGE_KEY, instanceId);
         }
 
         setResponseMessage({
@@ -333,50 +339,33 @@ export default function SubmitOrder({
           type: 'success',
         });
 
-        // --- FCM Integration ---
+        // Schedule QStash polling for order-ready email updates.
         try {
-          const { getToken } = await import('firebase/messaging');
-          const { messaging } = await import('@/app/lib/firebase-client');
+          const refreshToken = localStorage.getItem('laundry_refresh_token');
+          if (instanceId && refreshToken) {
+            const scheduleRes = await fetch('/api/schedule-poll', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                instance_id: instanceId,
+                refresh_token: refreshToken,
+              }),
+            });
 
-          const msg = await messaging();
-          if (msg) {
-            // Request permission and get token
-            const permission = await Notification.requestPermission();
-            if (permission === 'granted') {
-              const fcmToken = await getToken(msg, {
-                vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
-              });
-
-              if (fcmToken) {
-                // Schedule the QStash poll
-                const scheduleRes = await fetch('/api/schedule-poll', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    instance_id: data._mo_instance_id,
-                    refresh_token: localStorage.getItem(
-                      'laundry_refresh_token',
-                    ),
-                    fcm_token: fcmToken,
-                  }),
-                });
-
-                if (!scheduleRes.ok) {
-                  console.error(
-                    'Failed to schedule poll:',
-                    await scheduleRes.text(),
-                  );
-                }
-              }
+            if (!scheduleRes.ok) {
+              console.error(
+                'Failed to schedule poll:',
+                await scheduleRes.text(),
+              );
             }
+          } else {
+            console.error(
+              'Skipping poll scheduling because instance id or refresh token is missing.',
+            );
           }
-        } catch (fcmError) {
-          console.error(
-            'FCM Integration failed (this is non-fatal):',
-            fcmError,
-          );
+        } catch (scheduleError) {
+          console.error('Poll scheduling failed (non-fatal):', scheduleError);
         }
-        // --- End FCM Integration ---
 
         handleClear();
       } else {
