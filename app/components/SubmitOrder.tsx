@@ -65,13 +65,66 @@ interface SubmitOrderProps {
     };
   } | null;
   isCheckingSession?: boolean;
-  onLogout: () => void;
+  onLatestOrderPlaced?: (washNumber: string) => void;
 }
+
+const LATEST_ORDER_STORAGE_KEY = 'latest_order';
+
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value !== null && typeof value === 'object'
+    ? (value as Record<string, unknown>)
+    : null;
+
+const toSixDigitOrderNumber = (value: unknown): string | null => {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const normalized = String(Math.trunc(value));
+    return /^\d{6}$/.test(normalized) ? normalized : null;
+  }
+
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (/^\d{6}$/.test(trimmed)) {
+      return trimmed;
+    }
+
+    const match = trimmed.match(/\b\d{6}\b/);
+    return match ? match[0] : null;
+  }
+
+  return null;
+};
+
+const extractWashNumber = (response: unknown): string | null => {
+  const root = asRecord(response);
+  if (!root) return null;
+
+  const data = asRecord(root.data);
+  const nestedData = asRecord(data?.data);
+  const candidates = [
+    root.wash_no,
+    data?.wash_no,
+    nestedData?.wash_no,
+    root.order_no,
+    data?.order_no,
+    root.order_number,
+    data?.order_number,
+    root.message,
+    data?.message,
+  ];
+
+  for (const candidate of candidates) {
+    const washNumber = toSixDigitOrderNumber(candidate);
+    if (washNumber) return washNumber;
+  }
+
+  return null;
+};
 
 export default function SubmitOrder({
   auth,
   isCheckingSession,
-}: Omit<SubmitOrderProps, 'onLogout'>) {
+  onLatestOrderPlaced,
+}: SubmitOrderProps) {
   const [laundryItems, setLaundryItems] = useState(allLaundryItems);
   const [weekNumber, setWeekNumber] = useState('');
   const [orderDate, setOrderDate] = useState('');
@@ -266,8 +319,17 @@ export default function SubmitOrder({
 
       const data = await res.json();
       if (res.ok) {
+        const washNumber = extractWashNumber(data);
+
+        if (washNumber) {
+          localStorage.setItem(LATEST_ORDER_STORAGE_KEY, washNumber);
+          onLatestOrderPlaced?.(washNumber);
+        }
+
         setResponseMessage({
-          text: `Success! Order ID: ${data._mo_instance_id}`,
+          text: washNumber
+            ? `Success! Order #${washNumber}`
+            : `Success! Order ID: ${data._mo_instance_id}`,
           type: 'success',
         });
 
@@ -334,7 +396,7 @@ export default function SubmitOrder({
   );
 
   return (
-    <div className='min-h-[100dvh] pb-24 px-6 pt-8'>
+    <div className='min-h-dvh pb-24 px-6 pt-8'>
       <div className='flex items-center justify-between mb-8'>
         <div className='flex items-center gap-3'>
           <h1 className='text-3xl font-bold text-zinc-900 dark:text-white'>

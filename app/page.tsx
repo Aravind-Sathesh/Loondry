@@ -1,11 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { X } from 'lucide-react';
 import BottomNav from './components/BottomNav';
 import Login from './components/Login';
 import SubmitOrder from './components/SubmitOrder';
 import OrderHistory from './components/OrderHistory';
 import Profile from './components/Profile';
+
+const LATEST_ORDER_STORAGE_KEY = 'latest_order';
 
 interface AuthData {
   accessToken: string;
@@ -25,6 +28,8 @@ export default function Home() {
     'submit' | 'history' | 'profile'
   >('submit');
   const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [latestOrder, setLatestOrder] = useState('');
+  const [isLatestOrderDismissed, setIsLatestOrderDismissed] = useState(false);
 
   const handleLogout = () => {
     localStorage.removeItem('laundry_access_token');
@@ -34,6 +39,11 @@ export default function Home() {
   };
 
   useEffect(() => {
+    const storedOrder = localStorage.getItem(LATEST_ORDER_STORAGE_KEY)?.trim();
+    if (storedOrder && /^\d{6}$/.test(storedOrder)) {
+      setLatestOrder(storedOrder);
+    }
+
     const checkSession = async () => {
       const storedRefreshToken = localStorage.getItem('laundry_refresh_token');
 
@@ -75,10 +85,42 @@ export default function Home() {
     setAuth(authData);
   };
 
+  const handleLatestOrderPlaced = (washNumber: string) => {
+    setLatestOrder(washNumber);
+    setIsLatestOrderDismissed(false);
+  };
+
   return (
     <div>
+      {latestOrder && !isLatestOrderDismissed && (
+        <div className='fixed inset-x-0 top-[max(env(safe-area-inset-top),0.5rem)] z-50 px-4 pointer-events-none'>
+          <div className='mx-auto max-w-3xl rounded-xl border border-sky-300/40 bg-sky-400/15 backdrop-blur px-4 py-3 flex items-center justify-between gap-3 shadow-xl pointer-events-auto'>
+            <div>
+              <p className='text-xs font-semibold uppercase tracking-wide text-sky-200'>
+                Latest Order
+              </p>
+              <p className='text-sm font-medium text-sky-50'>
+                Your latest order number is {latestOrder}
+              </p>
+            </div>
+            <button
+              type='button'
+              onClick={() => setIsLatestOrderDismissed(true)}
+              className='shrink-0 rounded-md p-1.5 text-sky-100 hover:bg-sky-200/20 transition-colors'
+              aria-label='Dismiss latest order notification'
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {activeScreen === 'submit' && (
-        <SubmitOrder auth={auth} isCheckingSession={isCheckingSession} />
+        <SubmitOrder
+          auth={auth}
+          isCheckingSession={isCheckingSession}
+          onLatestOrderPlaced={handleLatestOrderPlaced}
+        />
       )}
       {activeScreen === 'history' &&
         (auth ? (
