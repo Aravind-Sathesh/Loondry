@@ -3,8 +3,7 @@ import { verifySignatureAppRouter } from '@upstash/qstash/dist/nextjs';
 import { getQstash } from '@/app/lib/qstash';
 import { sendOrderReadyEmail } from '@/app/lib/mail';
 
-// The maximum number of times to poll (e.g. 24 times = 24 hours if polled hourly)
-const MAX_POLLS = 48;
+const MAX_POLLS = 120;
 
 const isValidDateValue = (value: unknown) => {
   if (value === null || value === undefined || value === '') return false;

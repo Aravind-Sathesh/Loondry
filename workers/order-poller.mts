@@ -14,7 +14,7 @@ interface PollPayload {
   poll_count?: number;
 }
 
-const MAX_POLLS = 48;
+const MAX_POLLS = 120;
 const WORKER_VERSION = '2026-04-27-qstash-signature-url-fallback';
 const FROM_EMAIL = 'Loondry <onboarding@resend.dev>';
 const MOBILEOFFIZE_APP_ID = '45ed7a13-2a1e-4430-ae1b-5e8e1aae2483';
@@ -166,7 +166,11 @@ const makeQstash = (env: Env) =>
     token: requiredEnv(env, 'QSTASH_TOKEN'),
   });
 
-async function enqueueNextPoll(env: Env, requestUrl: string, payload: PollPayload) {
+async function enqueueNextPoll(
+  env: Env,
+  requestUrl: string,
+  payload: PollPayload,
+) {
   const qstash = makeQstash(env);
   const nextPollCount = (payload.poll_count || 0) + 1;
 
@@ -220,49 +224,35 @@ async function verifyQstashRequest(request: Request, env: Env, body: string) {
     nextSigningKey: requiredEnv(env, 'QSTASH_NEXT_SIGNING_KEY'),
   });
 
-  const url = new URL(request.url);
-  const urlCandidates = [
-    request.url,
-    url.pathname === '/' && !url.search ? request.url.replace(/\/$/, '') : null,
-  ].filter((candidate): candidate is string => !!candidate);
+  try {
+    const signature = request.headers.get('upstash-signature');
+    if (!signature) {
+      return json({ error: 'missing signature' }, { status: 401 });
+    }
 
-  for (const candidate of urlCandidates) {
-    try {
-      const verified = await receiver.verify({
+    const body = await request.text();
+    const isValid = await receiver
+      .verify({
         signature,
         body,
-        url: candidate,
-        upstashRegion: request.headers.get('upstash-region') || undefined,
-        clockTolerance: 30,
+        url: request.url.endsWith('/') ? request.url.slice(0, -1) : request.url,
+      })
+      .catch((err) => {
+        console.warn(
+          `[order-poller] QStash signature verification failed for url=${request.url}: ${err.message}`,
+        );
+        return receiver.verify({
+          signature,
+          body,
+        });
       });
 
-      if (verified) {
-        return true;
-      }
-    } catch (error) {
-      console.warn(
-        `[order-poller] QStash signature verification failed for url=${candidate}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  }
-
-  try {
-    const verifiedWithoutUrl = await receiver.verify({
-      signature,
-      body,
-      upstashRegion: request.headers.get('upstash-region') || undefined,
-      clockTolerance: 30,
-    });
-
-    if (verifiedWithoutUrl) {
-      console.warn(
-        '[order-poller] QStash signature verified without URL check after URL candidates failed.',
-      );
-      return true;
+    if (!isValid) {
+      return json({ error: 'invalid signature' }, { status: 401 });
     }
   } catch (error) {
     console.warn(
-      `[order-poller] QStash signature verification failed without URL check: ${error instanceof Error ? error.message : String(error)}`,
+      `[order-poller] QStash signature verification failed: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 
@@ -316,14 +306,20 @@ async function handlePoll(request: Request, env: Env) {
   if (!tokenRes.ok) {
     const errorText = await tokenRes.text();
     console.error(`[${requestId}] Token refresh failed`, errorText);
-    return json({ message: 'Token refresh failed', requestId }, { status: 500 });
+    return json(
+      { message: 'Token refresh failed', requestId },
+      { status: 500 },
+    );
   }
 
   const tokenData = (await tokenRes.json()) as { access_token?: string };
   const accessToken = tokenData.access_token;
 
   if (!accessToken) {
-    return json({ message: 'Missing access token', requestId }, { status: 500 });
+    return json(
+      { message: 'Missing access token', requestId },
+      { status: 500 },
+    );
   }
 
   const pollRes = await fetch(MOBILEOFFIZE_ORDER_URL, {
@@ -350,7 +346,7 @@ async function handlePoll(request: Request, env: Env) {
   const orderItems: Array<Record<string, unknown>> = Array.isArray(pollData)
     ? pollData
     : Array.isArray((pollData as { data?: unknown[] })?.data)
-      ? ((pollData as { data: Array<Record<string, unknown>> }).data)
+      ? (pollData as { data: Array<Record<string, unknown>> }).data
       : [];
 
   const order = orderItems.find((item) => {
@@ -408,7 +404,10 @@ async function handlePoll(request: Request, env: Env) {
   }
 
   if (status === 'COLLECTED') {
-    return json({ message: 'Order collected, poll loop terminated', requestId });
+    return json({
+      message: 'Order collected, poll loop terminated',
+      requestId,
+    });
   }
 
   const response = await enqueueNextPoll(env, request.url, payload);
